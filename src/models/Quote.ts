@@ -28,6 +28,7 @@ const QuoteSchema = new Schema(
     image: String,      // optional product image (data URL)
     imageCaption: String,
     images: [String],   // uploaded photos (S3 keys, surral/quotes/…) printed below the items table; shared by revisions/copies
+    imageCaptions: [String],   // one caption per uploaded photo, same order as images ("" = none)
     shareToken: { type: String, index: true, sparse: true },
     shareExpiresAt: Date, shareViews: { type: Number, default: 0 }, shareLastViewedAt: Date,
     createdBy: String, createdByName: String,

@@ -67,7 +67,9 @@ export const quoteInputSchema = z.object({
   imageCaption: z.string().default(""),
   images: z.array(z.string().regex(QUOTE_IMAGE_KEY, "Only uploaded images can be attached to a quotation"))
     .max(MAX_QUOTE_IMAGES, `Up to ${MAX_QUOTE_IMAGES} images per quotation`).default([]),
-});
+  /** one caption per image, same order as images */
+  imageCaptions: z.array(z.string().trim().max(200, "An image caption can be up to 200 characters").nullable().transform((s) => s ?? "")).max(MAX_QUOTE_IMAGES).default([]),
+}).transform((q) => ({ ...q, imageCaptions: q.images.map((_, i) => q.imageCaptions[i] ?? "") }));   // always one caption per image
 export type QuoteInput = z.infer<typeof quoteInputSchema>;
 
 export const partSchema = z.object({

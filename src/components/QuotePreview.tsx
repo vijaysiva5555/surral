@@ -173,8 +173,11 @@ export default function QuotePreview({ q }: { q: any }) {
           <div style={{ padding: "14px 34px 0" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
               {q.images.map((src: string, i: number) => (
-                <div key={i} style={{ width: 234, height: 170, border: `1px solid ${LINE}`, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff" }}>
-                  <img src={src} alt="" style={{ maxWidth: 226, maxHeight: 162, objectFit: "contain" }} />
+                <div key={i} style={{ width: 234 }}>
+                  <div style={{ height: 170, border: `1px solid ${LINE}`, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff" }}>
+                    <img src={src} alt="" style={{ maxWidth: 226, maxHeight: 162, objectFit: "contain" }} />
+                  </div>
+                  {!!String(q.imageCaptions?.[i] ?? "").trim() && <div style={{ fontSize: 8.5, color: INK, textAlign: "center", marginTop: 4, lineHeight: 1.3, overflowWrap: "anywhere" }}>{String(q.imageCaptions[i]).trim()}</div>}
                 </div>
               ))}
             </div>

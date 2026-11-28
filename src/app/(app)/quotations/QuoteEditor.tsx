@@ -76,6 +76,7 @@ export default function QuoteEditor({
   const [terms, setTerms] = useState<Term[]>([]); const [termsTouched, setTermsTouched] = useState(false);
   const [image, setImage] = useState<string | null>(null); const [imageCaption, setImageCaption] = useState("");
   const [images, setImages] = useState<string[]>([]); const [uploading, setUploading] = useState(0);   // photos stored in S3
+  const [imageCaptions, setImageCaptions] = useState<string[]>([]);   // one per photo, same order
   const [bomFor, setBomFor] = useState<string | null>(null);
   const [hsnList, setHsnList] = useState<any[]>([]); const [templates, setTemplates] = useState<any[]>([]); const [showSend, setShowSend] = useState(false);
   const [saved, setSaved] = useState("");
@@ -96,7 +97,7 @@ export default function QuoteEditor({
           setFollowedBy(q.followedBy ?? ""); setFollowedByPhone(q.followedByPhone ?? "");
           setPriceListId(q.priceListId ?? pickList(pl.items, q.date.slice(0, 10))); setPriceManual(!!q.priceListId);
           setGstRate(q.gstRate ?? 18); setTaxType(q.taxType ?? "auto"); setLines(q.lines ?? []); setTerms(q.terms ?? []); setTermsTouched(true);
-          setImage(q.image ?? null); setImageCaption(q.imageCaption ?? ""); setImages(q.images ?? []);
+          setImage(q.image ?? null); setImageCaption(q.imageCaption ?? ""); setImages(q.images ?? []); setImageCaptions((q.images ?? []).map((_: string, i: number) => q.imageCaptions?.[i] ?? ""));
         } else { setPriceListId(pickList(pl.items, today())); }
       } catch (e) { setErr((e as Error).message); }
       setLoading(false);
@@ -118,8 +119,8 @@ export default function QuoteEditor({
   const supply = taxType === "auto" ? supplyType(company?.stateCode ?? existing?.company?.stateCode, customer?.stateCode) : taxType;
   const totals = useMemo(() => computeTotals(lines, gstRate, supply), [lines, gstRate, supply]);
 
-  const payload = useMemo(() => ({ number: number.trim(), customerId: customer?._id ?? "", contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId: priceManual ? priceListId : priceListId || null, gstRate, taxType, lines, terms, image, imageCaption, images }),
-    [number, customer, contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId, priceManual, gstRate, taxType, lines, terms, image, imageCaption, images]);
+  const payload = useMemo(() => ({ number: number.trim(), customerId: customer?._id ?? "", contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId: priceManual ? priceListId : priceListId || null, gstRate, taxType, lines, terms, image, imageCaption, images, imageCaptions: images.map((_, i) => imageCaptions[i] ?? "") }),
+    [number, customer, contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId, priceManual, gstRate, taxType, lines, terms, image, imageCaption, images, imageCaptions]);
   useEffect(() => { if (existing && !saved) setSaved(JSON.stringify(payload)); }, [existing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- last price given to this customer, per line (Advanced search, inline) ----
@@ -138,8 +139,8 @@ export default function QuoteEditor({
   const dirty = !!existing && saved !== "" && JSON.stringify(payload) !== saved;
 
   // ---- draft: the form is kept in this browser until Save, so leaving the page does not lose a half-entered quotation ----
-  const formData = useMemo(() => ({ number, customer, contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId, priceManual, gstRate, taxType, lines, terms, termsTouched, image, imageCaption, images }),
-    [number, customer, contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId, priceManual, gstRate, taxType, lines, terms, termsTouched, image, imageCaption, images]);
+  const formData = useMemo(() => ({ number, customer, contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId, priceManual, gstRate, taxType, lines, terms, termsTouched, image, imageCaption, images, imageCaptions }),
+    [number, customer, contact, date, validityDays, referredBy, followedBy, followedByPhone, priceListId, priceManual, gstRate, taxType, lines, terms, termsTouched, image, imageCaption, images, imageCaptions]);
   const hasContent = !!customer?._id || lines.length > 0 || !!referredBy.trim() || !!followedBy.trim() || !!followedByPhone.trim() || images.length > 0 || !!image;   // a new quotation is worth keeping
   const draft = useDraft({
     key: !loading && !readOnly && (id ? !!existing : true) ? draftKey("quote", userId, id, category) : null,
@@ -155,7 +156,7 @@ export default function QuoteEditor({
     const manual = !!d.priceManual && lists.some((l) => l._id === d.priceListId);   // otherwise the list follows the date again
     setPriceManual(manual); if (manual) setPriceListId(d.priceListId);
     setGstRate(d.gstRate ?? 18); setTaxType(d.taxType ?? "auto"); setLines(d.lines ?? []); setTerms(d.terms ?? []); setTermsTouched(!!d.termsTouched);
-    setImage(d.image ?? null); setImageCaption(d.imageCaption ?? ""); setImages(d.images ?? []);
+    setImage(d.image ?? null); setImageCaption(d.imageCaption ?? ""); setImages(d.images ?? []); setImageCaptions((d.images ?? []).map((_: string, i: number) => d.imageCaptions?.[i] ?? ""));
     draft.resolve(true); setErr("");
     setOk(p.imagesOmitted ? "Draft restored. The product photo was too large to keep – reload the BOM to bring it back." : "Draft restored – press Save to keep it.");
   }
@@ -165,10 +166,10 @@ export default function QuoteEditor({
     return {
       number: number.trim() || existing?.number || previewQuoteNumber(co, financialYear(new Date(date + "T12:00:00Z")), existing?.category ?? category),
       revision: existing?.revision ?? 0,
-      date, validityDays, referredBy, followedBy, followedByPhone, company: co, customer: customer ? { ...customer, contact } : {}, preparedBy: existing?.preparedBy ?? me, lines, terms, totals, image, imageCaption, images: images.map((k) => fileSrc(k)),
+      date, validityDays, referredBy, followedBy, followedByPhone, company: co, customer: customer ? { ...customer, contact } : {}, preparedBy: existing?.preparedBy ?? me, lines, terms, totals, image, imageCaption, images: images.map((k) => fileSrc(k)), imageCaptions,
       logo: fileSrc(company?.logoData), partnerLogo: fileSrc(company?.partnerLogoData),
     };
-  }, [existing, company, date, validityDays, referredBy, followedBy, followedByPhone, customer, contact, me, lines, terms, totals, image, imageCaption, images]);
+  }, [existing, company, date, validityDays, referredBy, followedBy, followedByPhone, customer, contact, me, lines, terms, totals, image, imageCaption, images, imageCaptions]);
 
   // ---- customer ----
   const fillTerms = (tpl: Term[], name: string): Term[] => tpl.map((t) => ({ label: t.label, value: t.value.replace(/\{customer\}/g, shortName(name)) }));
@@ -287,7 +288,10 @@ export default function QuoteEditor({
       catch (e) { problems.push(`${f.name}: ${(e as Error).message || "could not be uploaded"}.`); }
       finally { setUploading((n) => n - 1); }
     }));
-    if (keys.length) setImages((xs) => [...xs, ...keys].slice(0, MAX_QUOTE_IMAGES));
+    if (keys.length) {   // new photos start without a caption
+      setImageCaptions((cs) => [...cs, ...keys.map(() => "")].slice(0, MAX_QUOTE_IMAGES));   // the captions list is kept the same length as the images
+      setImages((xs) => [...xs, ...keys].slice(0, MAX_QUOTE_IMAGES));
+    }
     if (problems.length) setErr(problems.join(" "));
   }
 
@@ -714,7 +718,7 @@ export default function QuoteEditor({
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-slate-900">Images <span className="text-xs font-normal text-slate-400">({images.length}/{MAX_QUOTE_IMAGES} · JPG, PNG, WebP or GIF{uploading > 0 ? " · uploading…" : ""})</span></h2>
-                <p className="text-xs text-slate-500">Optional product photos, printed below the items table on the quotation and PDF.</p>
+                <p className="text-xs text-slate-500">Optional product photos, printed below the items table on the quotation and PDF, each with its caption underneath.</p>
               </div>
               {!contentLocked && images.length < MAX_QUOTE_IMAGES && (
                 <label className="btn-ghost cursor-pointer">
@@ -727,18 +731,24 @@ export default function QuoteEditor({
               <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">No images yet.</p>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {images.map((k, i) => (
-                    <div key={k} className="relative aspect-[4/3] overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                      <img src={fileSrc(k)} alt={`Quotation image ${i + 1}`} className="h-full w-full object-contain" />
-                      {!contentLocked && (
-                        <button type="button" aria-label="Remove image" title="Remove image" onClick={() => setImages((xs) => xs.filter((x) => x !== k))}
-                          className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-slate-500 shadow hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
-                      )}
+                    <div key={k}>
+                      <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                        <img src={fileSrc(k)} alt={imageCaptions[i] || `Quotation image ${i + 1}`} className="h-full w-full object-contain" />
+                        {!contentLocked && (
+                          <button type="button" aria-label="Remove image" title="Remove image"
+                            onClick={() => { setImageCaptions((cs) => cs.filter((_, j) => j !== i)); setImages((xs) => xs.filter((_, j) => j !== i)); }}
+                            className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-slate-500 shadow hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                        )}
+                      </div>
+                      <input className="input mt-1.5 !py-1.5 text-sm" disabled={contentLocked} maxLength={200} value={imageCaptions[i] ?? ""} placeholder={`Caption for image ${i + 1}`} aria-label={`Caption for image ${i + 1}`}
+                        onChange={(e) => { const v = e.target.value; setImageCaptions((cs) => cs.map((c, j) => (j === i ? v : c))); }} />
                     </div>
                   ))}
                 </div>
-                <input className="input mt-3" disabled={contentLocked} value={imageCaption} placeholder="Caption (default: Images are for illustrative purpose only)" onChange={(e) => setImageCaption(e.target.value)} />
+                <label className="label mt-4">Note below all images</label>
+                <input className="input" disabled={contentLocked} value={imageCaption} placeholder="Images are for illustrative purpose only" onChange={(e) => setImageCaption(e.target.value)} />
               </>
             )}
           </section>

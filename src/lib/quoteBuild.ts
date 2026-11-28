@@ -21,6 +21,6 @@ export function derive(input: QuoteInput, companySnap: any, customerSnap: any) {
     followedBy: input.followedBy, followedByPhone: input.followedByPhone,
     priceListId: input.priceListId || undefined, gstRate: input.gstRate, taxType: input.taxType,
     lines: input.lines, terms: input.terms.filter((t) => t.label.trim() || t.value.trim()),
-    image: input.image || undefined, imageCaption: input.imageCaption, images: input.images, totals,
+    image: input.image || undefined, imageCaption: input.imageCaption, images: input.images, imageCaptions: input.imageCaptions, totals,
   };
 }

@@ -79,15 +79,24 @@ export async function buildQuoteWorkbook(q: any): Promise<Buffer> {
   const last = r - 1;
   r += 1;
 
-  // uploaded photos (S3) – three per row below the items, like the PDF
-  const photos = (await Promise.all((q.images ?? []).map(loadImage))).filter(Boolean) as Img[];
+  // uploaded photos (S3) – two per row below the items (A:C and D:I), each with its caption in the row underneath
+  const photos = (await Promise.all((q.images ?? []).map(async (k: string, i: number) => {
+    const img = await loadImage(k);
+    return img ? { img, caption: String(q.imageCaptions?.[i] ?? "").trim() } : null;
+  }))).filter(Boolean) as { img: Img; caption: string }[];
   if (photos.length) {
-    const COL_AT = [0.1, 2.6, 5.6], ROWS = 9;   // x ≈ 5px, 320px, 640px; each photo ≤ 230×165 px over 9 rows of 20 px
-    for (let i = 0; i < photos.length; i += 3) {
+    const SLOTS = [{ col: 0.1, cells: "A{r}:C{r}" }, { col: 3.1, cells: "D{r}:I{r}" }], ROWS = 9;   // each photo ≤ 230×165 px over 9 rows of 15 pt
+    for (let i = 0; i < photos.length; i += 2) {
       for (let k = r; k < r + ROWS; k++) ws.getRow(k).height = 15;
-      photos.slice(i, i + 3).forEach((img, j) =>
-        ws.addImage(wb.addImage({ buffer: img.data as any, extension: img.format === "jpg" ? "jpeg" : "png" }), { tl: { col: COL_AT[j], row: r - 1 + 0.15 }, ext: fit(img, 230, 165) }));
+      const pair = photos.slice(i, i + 2);
+      pair.forEach(({ img }, j) =>
+        ws.addImage(wb.addImage({ buffer: img.data as any, extension: img.format === "jpg" ? "jpeg" : "png" }), { tl: { col: SLOTS[j].col, row: r - 1 + 0.15 }, ext: fit(img, 230, 165) }));
       r += ROWS;
+      if (pair.some((x) => x.caption)) {
+        pair.forEach(({ caption }, j) => { const cells = SLOTS[j].cells.replace(/\{r\}/g, String(r)); merge(cells); put(cells.split(":")[0], caption, { font: { size: 8.5 } }).alignment = { wrapText: true, vertical: "top" }; });
+        ws.getRow(r).height = 24; r++;
+      }
+      r++;
     }
     merge(`A${r}:I${r}`); put(`A${r}`, q.imageCaption || "Images are for illustrative purpose only", { font: { size: 7, italic: true } }); r += 2;
   }

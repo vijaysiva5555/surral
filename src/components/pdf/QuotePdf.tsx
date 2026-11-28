@@ -186,8 +186,11 @@ export default function QuotePdf({ q, logo, graco, images = [] }: { q: any; logo
           <View style={[s.section, { paddingTop: p(14) }]}>
             <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
               {images.map((img, i) => (
-                <View key={i} wrap={false} style={{ width: p(234), height: p(170), marginRight: i % 3 === 2 ? 0 : p(10), marginBottom: p(10), borderWidth: 0.75, borderColor: LINE, alignItems: "center", justifyContent: "center" }}>
-                  <Image src={{ data: img.data, format: img.format }} style={fit(img, p(226), p(162))} />
+                <View key={i} wrap={false} style={{ width: p(234), marginRight: i % 3 === 2 ? 0 : p(10), marginBottom: p(10) }}>
+                  <View style={{ height: p(170), borderWidth: 0.75, borderColor: LINE, alignItems: "center", justifyContent: "center" }}>
+                    <Image src={{ data: img.data, format: img.format }} style={fit(img, p(226), p(162))} />
+                  </View>
+                  {!!img.caption && <Text style={{ fontSize: p(8.5), color: INK, textAlign: "center", marginTop: p(4), lineHeight: 1.3 }}>{img.caption}</Text>}
                 </View>
               ))}
             </View>

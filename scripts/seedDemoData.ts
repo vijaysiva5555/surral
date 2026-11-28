@@ -124,7 +124,7 @@ async function createQuote(ctx: Ctx, category: QuoteCategory, customer: any, spe
   const input: QuoteInput = {
     number: "", category, customerId: String(customer._id), contact: contactOf(customer), date: spec.date,
     validityDays: spec.validityDays, referredBy: marker(category), followedBy: "", followedByPhone: "", gstRate: 18, taxType: spec.taxType ?? "auto",
-    lines: spec.lines, terms: DEFAULT_TERMS(shortName(customer)), imageCaption: "", images: [],
+    lines: spec.lines, terms: DEFAULT_TERMS(shortName(customer)), imageCaption: "", images: [], imageCaptions: [],
   };
   const cs = snapCompany(ctx.company), cu = snapCustomer(customer, input.contact);
   const d = derive(input, cs, cu);
