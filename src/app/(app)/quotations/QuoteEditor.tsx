@@ -17,6 +17,7 @@ import QuotePreview from "@/components/QuotePreview";
 import QuoteNumberField from "@/components/QuoteNumberField";
 import StatusBadge from "@/components/StatusBadge";
 import ShareModal from "@/components/ShareModal";
+import ConfirmModal from "@/components/ConfirmModal";
 import BomPicker from "@/components/BomPicker";
 import { bomSections, bomSummary, consistsOf, hasSections, isBlankItem, itemLanded, itemUnitPrice2 } from "@/lib/bomCalc";
 import { QUOTE_STATUS_PATCH, quoteStatusLabel } from "@/lib/quoteStatus";
@@ -78,7 +79,7 @@ export default function QuoteEditor({
   const [images, setImages] = useState<string[]>([]); const [uploading, setUploading] = useState(0);   // photos stored in S3
   const [imageCaptions, setImageCaptions] = useState<string[]>([]);   // one per photo, same order
   const [bomFor, setBomFor] = useState<string | null>(null);
-  const [hsnList, setHsnList] = useState<any[]>([]); const [templates, setTemplates] = useState<any[]>([]); const [showSend, setShowSend] = useState(false);
+  const [hsnList, setHsnList] = useState<any[]>([]); const [templates, setTemplates] = useState<any[]>([]); const [showSend, setShowSend] = useState(false); const [askRevise, setAskRevise] = useState(false);
   const [saved, setSaved] = useState("");
 
   // ---- load ----
@@ -313,7 +314,7 @@ export default function QuoteEditor({
     api(`/api/quotes/${existing._id}`).then((r) => setExisting((p: any) => p && { ...p, updatedAt: r.item.updatedAt })).catch(() => {});
   }
   async function clone(mode: "duplicate" | "revise") {
-    if (dirty && !confirm("You have unsaved changes that will not be copied. Continue?")) return;
+    if (mode === "duplicate" && dirty && !confirm("You have unsaved changes that will not be copied. Continue?")) return;   // a revision asks in its own popup
     try { const r = await api(`/api/quotes/${existing._id}/clone?mode=${mode}`, { method: "POST" }); router.push(`${basePath}/${r.item._id}`); } catch (e) { setErr((e as Error).message); }
   }
 
@@ -347,7 +348,7 @@ export default function QuoteEditor({
             {hasCosting && seesCost && <a className="btn-ghost" href={`/api/quotes/${existing._id}/costing`}><Calculator className="h-4 w-4" />Costing</a>}
             {editable && <button className="btn-ghost" onClick={() => setShowSend(true)}><Send className="h-4 w-4" />Share</button>}
             {editable && <button className="btn-ghost" onClick={() => clone("duplicate")}><Copy className="h-4 w-4" />Duplicate</button>}
-            {editable && (role === "admin" || existing.createdBy === userId) && <button className="btn-ghost" onClick={() => clone("revise")}><GitBranch className="h-4 w-4" />Revise</button>}
+            {editable && (role === "admin" || existing.createdBy === userId) && <button className="btn-ghost" onClick={() => setAskRevise(true)}><GitBranch className="h-4 w-4" />Revise</button>}
             {!contentLocked && (
               <select className="input !w-32" value={existing.status} onChange={(e) => setStatus(e.target.value)}>{QUOTE_STATUS_PATCH.map((s) => <option key={s} value={s}>{quoteStatusLabel(s)}</option>)}</select>
             )}
@@ -794,6 +795,13 @@ export default function QuoteEditor({
       </div>
 
       {showSend && existing && canExport && <ShareModal quote={existing} dirty={dirty} onClose={() => setShowSend(false)} />}
+      {askRevise && existing && (
+        <ConfirmModal title="Raise a revised quotation?" confirmLabel="Yes, raise revision" onClose={() => setAskRevise(false)} onConfirm={() => clone("revise")}>
+          <p className="font-medium text-slate-900">Are you sure you want to raise a revised quotation of {existing.number}{existing.revision ? ` Rev ${existing.revision}` : ""}?</p>
+          <p>A new revision is created with the same number, and this quotation is marked <b>Superseded</b>. This cannot be undone.</p>
+          {dirty && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">You have unsaved changes here. They will not be copied into the revision. Save first if you need them.</p>}
+        </ConfirmModal>
+      )}
       {bomFor && <BomPicker category={existing?.category ?? category} bomBasePath={bomBasePath} onClose={() => { const l = lines.find((x) => x.id === bomFor); if (l && l.kind === "package" && !l.description && !l.bom && !l.basicPrice) setLines((ls) => ls.filter((x) => x.id !== bomFor)); setBomFor(null); }} onPick={(b) => applyBom(bomFor, b)} />}
     </>
   );
