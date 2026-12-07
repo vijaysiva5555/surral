@@ -4,6 +4,7 @@ import { dbConnect } from "@/lib/db";
 import { guard, handle } from "@/lib/api";
 import { renderProjectQuoteDocx } from "@/lib/projectDocx";
 import { ProjectQuote } from "@/models/ProjectQuote";
+import { displayNumber } from "@/lib/quoteCalc";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,7 +17,7 @@ export const GET = (_req: Request, ctx: { params: Promise<{ id: string }> }) => 
   const q: any = await ProjectQuote.findById(params.id).lean();
   if (!q) return NextResponse.json({ error: "Project offer not found" }, { status: 404 });
   const body = await renderProjectQuoteDocx(q);
-  const file = `${String(q.number).replace(/[\/\s]+/g, "-")}.docx`;
+  const file = `${String(displayNumber(q)).replace(/[\/\s]+/g, "-")}.docx`;
   return new Response(new Uint8Array(body), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

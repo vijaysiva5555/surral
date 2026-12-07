@@ -13,6 +13,7 @@ import {
   TextWrappingType, VerticalAlign, VerticalPositionRelativeFrom, WidthType, type IBorderOptions,
 } from "docx";
 import { inr } from "@/lib/format";
+import { displayNumber } from "@/lib/quoteCalc";
 import { fit, imageSize } from "@/lib/imageSize";
 import { loadBranding, loadImage, type Img } from "@/lib/branding";
 import { INLINE_TERMS, PAGE_TERMS, lineAmount, lineGross, pctText, supplyLists, technicalsOf, type SupplyRow } from "@/lib/projectQuote";
@@ -133,7 +134,7 @@ export function buildProjectQuoteDocx(q: any, images: DocxImages): Document {
     if (cu.contact?.phone) body.push(p({ text: `(${cu.contact.phone})`, size: 24 }, { indent: 1500 }));
     body.push(blank(280));
   }
-  body.push(p([{ text: "Offer Ref: - ", ...L }, { text: q.number ?? "", size: 24 }], { after: 560 }));
+  body.push(p([{ text: "Offer Ref: - ", ...L }, { text: displayNumber(q), size: 24 }], { after: 560 }));
   if (q.subject) body.push(p([{ text: "Subject: ", ...L }, { text: q.subject, size: 24 }], { after: 480 }));
   body.push(p({ text: "Dear Sir,", ...L }, { after: 280 }));
   body.push(p(q.intro || `As discussed with you we offered for ${q.subject || "the system"}. Please go through same.`, { firstLine: 960, after: 840, line: 276 }));
@@ -150,7 +151,7 @@ export function buildProjectQuoteDocx(q: any, images: DocxImages): Document {
   const equip = (title: string, items: string[]) => [p({ text: title, bold: true, ...g }), ...(items.length ? items.map((x) => p({ text: x, size: 22 }, { bullet: "square" })) : [blank()])];
   body.push(table(SW, [
     row(["Name", "Modifications", "Quotation No", "Date"].map((h, i) => cell({ text: h, bold: true, ...g, size: 24 }, { w: SW[i], align: "center" }))),
-    row([cell("", { w: SW[0] }), cell("", { w: SW[1] }), cell({ text: q.number ?? "", ...g }, { w: SW[2] }), cell({ text: dmy(q.date), bold: true, ...g }, { w: SW[3] })]),
+    row([cell("", { w: SW[0] }), cell("", { w: SW[1] }), cell({ text: displayNumber(q), ...g }, { w: SW[2] }), cell({ text: dmy(q.date), bold: true, ...g }, { w: SW[3] })]),
     row([cell("", { w: SW[0] }), cell("", { w: SW[1] }), cell("", { w: SW[2] }), cell("", { w: SW[3] })], { height: 300 }),
     row([cell([{ text: "Prepared by: ", bold: true, ...g }, { text: q.preparedBy || q.createdByName || "", ...g }], { w: SW[0] + SW[1], span: 2 }), cell([{ text: "Approved by: ", bold: true, ...g }, { text: q.approvedBy || "", ...g }], { w: SW[2] + SW[3], span: 2 })]),
     row([cell(equip("Details: Graco Equipment’s", q.equipmentGraco ?? []), { w: SW[0] + SW[1], span: 2, v: "top" }), cell(equip("Details: Surral Equipment’s", q.equipmentSurral ?? []), { w: SW[2] + SW[3], span: 2, v: "top" })], { height: 1500 }),
@@ -183,7 +184,7 @@ export function buildProjectQuoteDocx(q: any, images: DocxImages): Document {
     cell({ text: inr(Number(l.unitPrice) || 0), size: 24 }, { w: OW[3], align: "right" }), cell({ text: inr(amount), size: 24 }, { w: OW[4], align: "right" }),
   ], { height: 460 });
   const PRICE_HEAD = ["S.No.", "Description", "Qty.", "Unit Price in Rs.", "Total Price in Rs."];
-  const offerRef = () => p([{ text: "Offer Ref: - ", bold: true }, { text: q.number ?? "" }], { bullet: "diamond", after: 360 });
+  const offerRef = () => p([{ text: "Offer Ref: - ", bold: true }, { text: displayNumber(q) }], { bullet: "diamond", after: 360 });
   const CW = [800, W - 1800, 1000];
   const PW = [800, 3700, 1000, 1800, 2060];   // a priced supply list
   const supplyTable = (list: SupplyRow[], priced: boolean, withHead: boolean) => {
@@ -308,7 +309,7 @@ export function buildProjectQuoteDocx(q: any, images: DocxImages): Document {
 
   const page = { size: { width: PAGE_W, height: PAGE_H }, margin: { top: 2650, bottom: MARGIN, left: MARGIN, right: MARGIN, header: 420, footer: 794 } };
   return new Document({
-    creator: coName, title: `Project Quotation ${q.number ?? ""}`,
+    creator: coName, title: `Project Quotation ${displayNumber(q)}`,
     styles: { default: { document: { run: { font: ARIAL, size: 22 } } } },
     numbering: { config: [
       bullet("arrow", "", "Wingdings", { text: "", font: "Symbol" }),

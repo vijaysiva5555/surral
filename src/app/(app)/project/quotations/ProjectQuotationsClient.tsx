@@ -8,11 +8,12 @@ import { forgetDrafts } from "@/lib/useDraft";
 import { dmy, inr0 } from "@/lib/format";
 import { QUOTE_STATUS_PATCH, quoteStatusLabel } from "@/lib/quoteStatus";
 import StatusBadge from "@/components/StatusBadge";
+import { displayNumber } from "@/lib/quoteCalc";
 import Pager from "@/components/Pager";
 import { type Role } from "@/lib/roles";
 import { useDebouncedLoad } from "@/lib/useDebouncedLoad";
 
-type Row = { _id: string; number: string; date: string; status: string; customer?: { name?: string }; subject?: string; totals?: { total?: number } };
+type Row = { _id: string; number: string; revision?: number; date: string; status: string; customer?: { name?: string }; subject?: string; totals?: { total?: number } };
 
 export default function ProjectQuotationsClient({ role }: { role: Role }) {
   const can = useCan();
@@ -51,7 +52,7 @@ export default function ProjectQuotationsClient({ role }: { role: Role }) {
   }
 
   async function remove(row: Row) {
-    if (!confirm(`Delete ${row.number}? This cannot be undone.`)) return;
+    if (!confirm(`Delete ${displayNumber(row)}? This cannot be undone.`)) return;
     try { await api(`/api/project-quotes/${row._id}`, { method: "DELETE" }); forgetDrafts("project", row._id); load(); } catch (e) { setErr((e as Error).message); }
   }
 
@@ -94,7 +95,7 @@ export default function ProjectQuotationsClient({ role }: { role: Role }) {
               {!loading && items.length === 0 && <tr><td colSpan={7} className="td py-12 text-center text-slate-400">No project quotations yet.</td></tr>}
               {items.map((row) => (
                 <tr key={row._id} className="hover:bg-slate-50">
-                  <td className="td font-medium"><Link href={`/project/quotations/${row._id}`} className="text-brand-700 hover:underline">{row.number}</Link><div className="text-xs font-normal text-slate-600 sm:hidden">{row.customer?.name}</div><div className="mt-1 sm:hidden"><StatusBadge status={row.status} /></div></td>
+                  <td className="td font-medium"><Link href={`/project/quotations/${row._id}`} className="text-brand-700 hover:underline">{displayNumber(row)}</Link><div className="text-xs font-normal text-slate-600 sm:hidden">{row.customer?.name}</div><div className="mt-1 sm:hidden"><StatusBadge status={row.status} /></div></td>
                   <td className="td hidden md:table-cell tabular-nums">{dmy(row.date)}</td>
                   <td className="td hidden sm:table-cell">{row.customer?.name ?? "—"}</td>
                   <td className="td hidden lg:table-cell max-w-[22rem] truncate text-slate-600" title={row.subject}>{row.subject || "—"}</td>
@@ -103,7 +104,7 @@ export default function ProjectQuotationsClient({ role }: { role: Role }) {
                   <td className="td text-right">
                     <a className="inline-block p-1.5 text-slate-500 hover:text-brand-600" title="PDF" href={`/api/project-quotes/${row._id}/pdf?inline=1`} target="_blank"><FileDown className="h-4 w-4" /></a>
                     <a className="inline-block p-1.5 text-slate-500 hover:text-brand-600" title="Word (.docx)" href={`/api/project-quotes/${row._id}/docx`}><FileText className="h-4 w-4" /></a>
-                    {editable && <button className="p-1.5 text-slate-500 hover:text-brand-600" title="Share link" onClick={() => share(row._id)}><Share2 className="h-4 w-4" /></button>}
+                    {editable && row.status !== "superseded" && <button className="p-1.5 text-slate-500 hover:text-brand-600" title="Share link" onClick={() => share(row._id)}><Share2 className="h-4 w-4" /></button>}
                     {(role === "admin" || row.status === "draft") && editable && (
                       <button className="p-1.5 text-slate-500 hover:text-red-600" title="Delete" onClick={() => remove(row)}><Trash2 className="h-4 w-4" /></button>
                     )}

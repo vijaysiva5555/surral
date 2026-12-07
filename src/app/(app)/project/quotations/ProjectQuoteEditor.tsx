@@ -4,7 +4,7 @@ import { useCan } from "@/components/PermsContext";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, FileDown, FileText, Heading, ImagePlus, Layers, Loader2, Plus, Save, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, FileDown, FileText, GitBranch, Heading, ImagePlus, Layers, Loader2, Plus, Save, Search, Share2, Sparkles, Trash2, X } from "lucide-react";
 import BomPicker from "@/components/BomPicker";
 import QuoteNumberField from "@/components/QuoteNumberField";
 import AutoTextarea from "@/components/AutoTextarea";
@@ -15,6 +15,8 @@ import { api } from "@/lib/client";
 import { dmy, inr, inr0 } from "@/lib/format";
 import { QUOTE_STATUS_PATCH, quoteStatusLabel } from "@/lib/quoteStatus";
 import StatusBadge from "@/components/StatusBadge";
+import ConfirmModal from "@/components/ConfirmModal";
+import { displayNumber } from "@/lib/quoteCalc";
 import {
   DEFAULT_EXCLUSIONS, DEFAULT_PROJECT_TERMS, MAX_OFFER_IMAGES, MAX_TECHNICALS, defaultIntro, emptyOffer, gstNoteOf, lineAmount, lineGross, offerFromBom, projectTotals, supplyLists, technicalsOf,
 } from "@/lib/projectQuote";
@@ -82,7 +84,9 @@ export default function ProjectQuoteEditor({ id, role, userId }: { id?: string; 
   const [saved, setSaved] = useState("");   // the form as last loaded / saved, to tell unsaved changes
 
   // Edit on Project – Quotation (Administration → Page access); a non-admin edits only their own offers
-  const readOnly = !can("projectQuotes", "edit") || (!!existing && role !== "admin" && existing.createdBy !== userId);
+  const readOnly = !can("projectQuotes", "edit") || (!!existing && role !== "admin" && existing.createdBy !== userId) || existing?.status === "superseded";
+  const canRevise = !!existing && can("projectQuotes", "edit") && (role === "admin" || existing.createdBy === userId);
+  const [askRevise, setAskRevise] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -268,6 +272,10 @@ export default function ProjectQuoteEditor({ id, role, userId }: { id?: string; 
     setSaving(false);
   }
 
+  async function revise() {
+    try { const r = await api(`/api/project-quotes/${existing._id}/revise`, { method: "POST" }); router.push(`/project/quotations/${r.item._id}`); }
+    catch (e) { setErr((e as Error).message); setAskRevise(false); }
+  }
   async function setStatus(status: string) {
     try { await api(`/api/project-quotes/${existing._id}`, { method: "PATCH", json: { status } }); setExisting({ ...existing, status }); setMsg(`Marked as ${status}.`); }
     catch (e) { setErr((e as Error).message); return; }
@@ -292,7 +300,7 @@ export default function ProjectQuoteEditor({ id, role, userId }: { id?: string; 
         <div className="flex items-center gap-3">
           <Link href="/project/quotations" className="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" /></Link>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">{existing ? existing.number : "New project quotation"}</h1>
+            <h1 className="text-xl font-bold text-slate-900">{existing ? displayNumber(existing) : "New project quotation"}</h1>
             <div className="flex items-center gap-2 text-xs text-slate-500">{existing && <StatusBadge status={existing.status} />}{dirty && <span className="font-medium text-amber-600">Unsaved changes</span>}{readOnly && <span>Read only</span>}</div>
           </div>
         </div>
@@ -301,6 +309,7 @@ export default function ProjectQuoteEditor({ id, role, userId }: { id?: string; 
           {existing && <a className="btn-ghost" href={`/api/project-quotes/${existing._id}/pdf?inline=1`} target="_blank"><FileDown className="h-4 w-4" />PDF</a>}
           {existing && <a className="btn-ghost" href={`/api/project-quotes/${existing._id}/docx`} title={dirty ? "Downloads the last saved version – press Save first to include your changes" : "Editable Word document (.docx)"}><FileText className="h-4 w-4" />Word</a>}
           {existing && !readOnly && <button className="btn-ghost" onClick={share}><Share2 className="h-4 w-4" />Share</button>}
+          {canRevise && <button className="btn-ghost" onClick={() => setAskRevise(true)}><GitBranch className="h-4 w-4" />Revise</button>}
           {existing && !readOnly && (
             <select className="input !w-32" value={existing.status} onChange={(e) => setStatus(e.target.value)}>
               {QUOTE_STATUS_PATCH.map((s) => <option key={s} value={s}>{quoteStatusLabel(s)}</option>)}
@@ -616,6 +625,13 @@ export default function ProjectQuoteEditor({ id, role, userId }: { id?: string; 
           </div>
         </section>
       </fieldset>
+      {askRevise && existing && (
+        <ConfirmModal title="Raise a revised quotation?" confirmLabel="Yes, raise revision" onClose={() => setAskRevise(false)} onConfirm={revise}>
+          <p className="font-medium text-slate-900">Are you sure you want to raise a revised quotation of {displayNumber(existing)}?</p>
+          <p>A new revision is created with the same number, and this quotation is marked <b>Superseded</b>. This cannot be undone.</p>
+          {dirty && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">You have unsaved changes here. They will not be copied into the revision. Save first if you need them.</p>}
+        </ConfirmModal>
+      )}
     </>
   );
 }

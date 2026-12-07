@@ -6,10 +6,11 @@ const M = Schema.Types.Mixed;
 const ProjectQuoteSchema = new Schema(
   {
     seq: { type: Number, required: true },
-    number: { type: String, required: true, unique: true }, // SSCPL/QT/3136/26-27
+    revision: { type: Number, default: 0 },   // revisions share seq and number (Rev 1, Rev 2 …)
+    number: { type: String, required: true }, // SSCPL/QT/3136/26-27
     fy: String,
     date: { type: Date, required: true },
-    status: { type: String, enum: ["draft", "sent", "agree", "rejected", "expired"], default: "draft", index: true },
+    status: { type: String, enum: ["draft", "sent", "agree", "rejected", "expired", "superseded"], default: "draft", index: true },
 
     customerId: { type: Schema.Types.ObjectId, ref: "Customer" },
     customer: M, // snapshot: name, addressLines, pincode, gstin, state, stateCode, contact{name,phone}
@@ -46,6 +47,8 @@ const ProjectQuoteSchema = new Schema(
   },
   { timestamps: true }
 );
+ProjectQuoteSchema.index({ seq: 1, revision: 1 }, { unique: true });
+ProjectQuoteSchema.index({ number: 1 });
 ProjectQuoteSchema.index({ date: -1 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

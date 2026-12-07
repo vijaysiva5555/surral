@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* Quotation numbers can be changed by hand. A number belongs to one quotation only – across equipment, spare and project
    quotations, ignoring upper / lower case. Revisions of an equipment / spare quotation share its number (Rev 1, Rev 2 …),
-   so they are one owner. */
+   so they are one owner; so do the revisions of a project quotation. */
 import { Quote } from "@/models/Quote";
 import { ProjectQuote } from "@/models/ProjectQuote";
 import { normNumber } from "./quoteNumberRules";
@@ -20,7 +20,8 @@ export async function numberOwner(number: string, self: NumberSelf = null): Prom
   const q: any = await Quote.findOne({ number: re, ...(self?.kind === "quote" ? { $nor: [{ category: self.category, seq: self.seq }] } : {}) })
     .select("number category").lean();
   if (q) return `${q.category === "equipment" ? "an equipment" : "a spare"} quotation (${q.number})`;
-  const p: any = await ProjectQuote.findOne({ number: re, ...(self?.kind === "project" ? { _id: { $ne: self.id } } : {}) }).select("number").lean();
+  const me: any = self?.kind === "project" ? await ProjectQuote.findById(self.id).select("seq").lean() : null;
+  const p: any = await ProjectQuote.findOne({ number: re, ...(self?.kind === "project" ? { $nor: [{ _id: self.id }, ...(me ? [{ seq: me.seq }] : [])] } : {}) }).select("number").lean();
   if (p) return `a project quotation (${p.number})`;
   return null;
 }

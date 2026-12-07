@@ -31,8 +31,8 @@ export const GET = (req: NextRequest) => handle(async () => {
   const page = Math.max(1, Number(sp.get("page")) || 1), limit = 20;
   const [total, items] = await Promise.all([
     ProjectQuote.countDocuments(filter),
-    ProjectQuote.find(filter).sort({ date: -1, seq: -1 }).skip((page - 1) * limit).limit(limit)
-      .select("number seq date status customer.name subject totals.total createdBy createdByName").lean(),
+    ProjectQuote.find(filter).sort({ date: -1, seq: -1, revision: -1 }).skip((page - 1) * limit).limit(limit)
+      .select("number seq revision date status customer.name subject totals.total createdBy createdByName").lean(),
   ]);
   return NextResponse.json({ items, total, page, pages: Math.ceil(total / limit) });
 });

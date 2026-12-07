@@ -7,7 +7,8 @@ import { audit } from "@/lib/audit";
 import { change, diffChanges, snap } from "@/lib/auditDiff";
 import { quoteStatusLabel, quoteStatusPatchSchema } from "@/lib/quoteStatus";
 import { gstNoteOf, offerImageKeys, projectQuoteInputSchema, projectTotals, snapProjectCustomer } from "@/lib/projectQuote";
-import { deleteObjects } from "@/lib/s3";
+import { releaseProjectImages } from "@/lib/projectImages";
+import { displayNumber } from "@/lib/quoteCalc";
 import { ProjectQuote } from "@/models/ProjectQuote";
 import { numberOwner, takenMessage } from "@/lib/quoteNumber";
 import { Customer } from "@/models/Customer";
@@ -61,9 +62,10 @@ export const PUT = (req: NextRequest, ctx: Ctx) => handle(async () => {
     totals: projectTotals(input.offers, gstNoteOf(input.terms), input.extras),
   });
   await q.save();
+  if (newNumber) await ProjectQuote.updateMany({ seq: q.seq, _id: { $ne: q._id } }, { $set: { number: newNumber } });   // its revisions share the number
   const kept = new Set(offerImageKeys(input.offers, input));
-  await deleteObjects(oldImages.filter((k) => !kept.has(k)));   // images removed from the offers
-  await audit(session, "update", "projectQuote", params.id, `Edited project offer ${q.number}`, diffChanges(before, q));
+  await releaseProjectImages(oldImages.filter((k) => !kept.has(k)), q._id);   // images removed from the offers
+  await audit(session, "update", "projectQuote", params.id, `Edited project offer ${displayNumber(q)}`, diffChanges(before, q));
   return NextResponse.json({ item: q });
 });
 
@@ -80,7 +82,7 @@ export const PATCH = (req: NextRequest, ctx: Ctx) => handle(async () => {
   const old = q.status;
   q.status = status;
   await q.save();
-  await audit(session, "status", "projectQuote", params.id, `${q.number}: ${quoteStatusLabel(old)} → ${quoteStatusLabel(status)}`, change("Status", old, status, "status"));
+  await audit(session, "status", "projectQuote", params.id, `${displayNumber(q)}: ${quoteStatusLabel(old)} → ${quoteStatusLabel(status)}`, change("Status", old, status, "status"));
   return NextResponse.json({ item: { _id: q._id, status } });
 });
 
@@ -94,7 +96,7 @@ export const DELETE = (_: NextRequest, ctx: Ctx) => handle(async () => {
     return NextResponse.json({ error: "Only admins can delete sent offers" }, { status: 403 });
   }
   await q.deleteOne();
-  await deleteObjects(offerImageKeys(q.offers, q));
-  await audit(session, "delete", "projectQuote", params.id, `Deleted project offer ${q.number}`, diffChanges(q, null, { only: ["customer.name", "subject", "date", "status", "totals.total"] }));
+  await releaseProjectImages(offerImageKeys(q.offers, q), q._id);   // photos a revision still uses are kept
+  await audit(session, "delete", "projectQuote", params.id, `Deleted project offer ${displayNumber(q)}`, diffChanges(q, null, { only: ["customer.name", "subject", "date", "status", "totals.total"] }));
   return NextResponse.json({ ok: true });
 });

@@ -61,7 +61,7 @@ export const GET = (req: NextRequest) => handle(async () => {
     { $unwind: "$offers.items" },
     { $match: lineMatch("offers.items.description", "offers.title") },
     { $project: {
-      _id: 0, quoteId: "$_id", section: "project", number: 1, revision: { $literal: 0 }, date: 1, seq: 1, status: 1,
+      _id: 0, quoteId: "$_id", section: "project", number: 1, revision: { $ifNull: ["$revision", 0] }, date: 1, seq: 1, status: 1,
       customerId: 1, customerName: "$customer.name",
       kind: "offer", code: { $literal: "" }, description: "$offers.items.description", offer: "$offers.title", hsn: { $literal: "" },
       qty: { $ifNull: ["$offers.items.qty", ""] },

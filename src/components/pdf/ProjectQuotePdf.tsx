@@ -2,6 +2,7 @@
 import React from "react";
 import { Document, Page, Text, View, Image, StyleSheet, Font } from "@react-pdf/renderer";
 import { inr } from "@/lib/format";
+import { displayNumber } from "@/lib/quoteCalc";
 import { fit } from "@/lib/imageSize";
 import { lineAmount, lineGross, pctText, supplyLists, technicalsOf, type SupplyRow } from "@/lib/projectQuote";
 
@@ -60,12 +61,12 @@ export default function ProjectQuotePdf({ q, logo, offerImages = [], techImages 
   const offers: any[] = q.offers ?? [];
 
   return (
-    <Document title={`Project Quotation ${q.number}`} author={co.name}>
+    <Document title={`Project Quotation ${displayNumber(q)}`} author={co.name}>
       <Page size="A4" style={s.page}>
         <View fixed render={({ pageNumber }) => (pageNumber > 1 ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8, paddingBottom: 3, borderBottomWidth: 0.6, borderBottomColor: LINE }}>
             <Text style={{ fontFamily: "Helvetica-BoldOblique", fontSize: 8 }}>{co.name}</Text>
-            <Text style={{ fontSize: 8 }}>{q.number} · {cu.name}</Text>
+            <Text style={{ fontSize: 8 }}>{displayNumber(q)} · {cu.name}</Text>
           </View>
         ) : null)} />
 
@@ -88,7 +89,7 @@ export default function ProjectQuotePdf({ q, logo, offerImages = [], techImages 
             <View key={i} style={s.row}><Text style={s.lab}>{i === 0 ? "" : ""}</Text><Text style={s.val}>{l}{i === (cu.addressLines.length - 1) && cu.pincode && !String(l).includes(cu.pincode) ? ` - ${cu.pincode}` : ""}</Text></View>
           ))}
           <View style={s.row}><Text style={s.lab}>Kind Attn: -</Text><Text style={s.val}>{cu.contact?.name}{cu.contact?.phone ? ` (${cu.contact.phone})` : ""}</Text></View>
-          <View style={s.row}><Text style={s.lab}>Offer Ref: -</Text><Text style={[s.val, s.bold]}>{q.number}</Text></View>
+          <View style={s.row}><Text style={s.lab}>Offer Ref: -</Text><Text style={[s.val, s.bold]}>{displayNumber(q)}</Text></View>
           {!!q.subject && <Text style={s.subject}>Subject: {q.subject}</Text>}
         </View>
 
@@ -112,7 +113,7 @@ export default function ProjectQuotePdf({ q, logo, offerImages = [], techImages 
           <View style={{ flexDirection: "row" }}>
             <Cell w={150}><Text> </Text></Cell>
             <Cell w={175}><Text> </Text></Cell>
-            <Cell w={110}><Text style={s.bold}>{q.number}</Text></Cell>
+            <Cell w={110}><Text style={s.bold}>{displayNumber(q)}</Text></Cell>
             <Cell w={90}><Text>{dmy(q.date)}</Text></Cell>
           </View>
           <View style={{ flexDirection: "row" }}>
@@ -293,7 +294,7 @@ export default function ProjectQuotePdf({ q, logo, offerImages = [], techImages 
           ))}
         </View>
 
-        <Text fixed style={s.foot} render={({ pageNumber, totalPages }) => `${q.number}  ·  Page ${pageNumber} of ${totalPages}`} />
+        <Text fixed style={s.foot} render={({ pageNumber, totalPages }) => `${displayNumber(q)}  ·  Page ${pageNumber} of ${totalPages}`} />
       </Page>
     </Document>
   );

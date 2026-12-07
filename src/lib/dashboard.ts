@@ -93,7 +93,7 @@ export async function recentBySection(limit = 5): Promise<Record<Section, Recent
   const [equipment, spare, project] = await Promise.all([
     Quote.find({ category: "equipment", status: { $ne: "superseded" } }).sort({ createdAt: -1 }).limit(limit).select(cols).lean<RecentRow[]>(),
     Quote.find({ category: "spare", status: { $ne: "superseded" } }).sort({ createdAt: -1 }).limit(limit).select(cols).lean<RecentRow[]>(),
-    ProjectQuote.find().sort({ createdAt: -1 }).limit(limit).select(`${cols} subject`).lean<RecentRow[]>(),
+    ProjectQuote.find({ status: { $ne: "superseded" } }).sort({ createdAt: -1 }).limit(limit).select(`${cols} subject`).lean<RecentRow[]>(),
   ]);
   return { equipment, spare, project };
 }
@@ -106,6 +106,7 @@ export async function customerValues(limit = 5): Promise<{ high: CustomerValue[]
     { $match: { status: { $ne: "superseded" } } },
     { $project: { customerId: 1, name: "$customer.name", status: 1, v: { $ifNull: ["$totals.total", 0] } } },
     { $unionWith: { coll: ProjectQuote.collection.collectionName, pipeline: [
+      { $match: { status: { $ne: "superseded" } } },
       { $project: { customerId: 1, name: "$customer.name", status: 1, v: { $ifNull: ["$totals.total", 0] } } },
     ] } },
     { $group: {
