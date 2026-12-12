@@ -4,9 +4,7 @@
    at the bottom – the letter with the summary table, one TECHNICAL DESCRIPTION per item (spec table with the photo
    beside it), the COMMERCIAL OFFER (each offer on its own page with Graco and Surral supply lists), the OFFER TOTAL,
    exclusions, TERMS & CONDITIONS and the warranty. Everything is real Word text, tables and bullets, so it can be
-   changed in Word before it is sent. */
-import fs from "node:fs";
-import path from "node:path";
+   changed in Word before it is sent. The PDF (components/pdf/ProjectQuotePdf.tsx) follows this layout: change both together. */
 import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, Footer, Header, HorizontalPositionRelativeFrom, ImageRun,
   LevelFormat, Packer, Paragraph, ShadingType, Table, TableCell, TableLayoutType, TableRow, TabStopType, TextRun,
@@ -14,7 +12,8 @@ import {
 } from "docx";
 import { inr } from "@/lib/format";
 import { displayNumber } from "@/lib/quoteCalc";
-import { fit, imageSize } from "@/lib/imageSize";
+import { fit } from "@/lib/imageSize";
+import { publicImage } from "@/lib/publicImage";
 import { loadBranding, loadImage, type Img } from "@/lib/branding";
 import { INLINE_TERMS, PAGE_TERMS, lineAmount, lineGross, pctText, supplyLists, technicalsOf, type SupplyRow } from "@/lib/projectQuote";
 
@@ -79,9 +78,6 @@ const floating = (img: Img, x: number, y: number, w: number, h: number, behind =
     behindDocument: behind, allowOverlap: true, wrap: { type: TextWrappingType.NONE }, zIndex: behind ? 0 : 1,
   },
 });
-function publicImage(file: string): Img | null {
-  try { const data = fs.readFileSync(path.join(process.cwd(), "public", file)); return { data, format: file.endsWith(".png") ? "png" : "jpg", ...imageSize(data) }; } catch { return null; }
-}
 
 function dmy(d: string | Date | undefined) {
   if (!d) return "";
