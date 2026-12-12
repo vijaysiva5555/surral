@@ -8,7 +8,7 @@ import { inr } from "@/lib/format";
 import { fit } from "@/lib/imageSize";
 import {
   QUOTE_COLORS, PREVIEW_WIDTH, PX, QUOTE_COLS, QUOTE_HEADS, hasDiscount, quoteColumnIdx, pctLabel as pct, quoteMeta, quoteTotalRows,
-  hasBank, firstPackageIndex, footerContact, companyContact, customerAddress, subItemParts, consistsList, consistsHeading,
+  hasBank, firstPackageIndex, footerContact, companyContact, customerAddress, subItemParts, consistsList, consistsHeading, consistsTable, hasConsists, type ConsistsRow,
 } from "@/lib/quoteLayout";
 
 Font.registerHyphenationCallback((w) => [w]);
@@ -152,10 +152,11 @@ export default function QuotePdf({ q, logo, graco, images = [] }: { q: any; logo
                 <View style={{ flexDirection: "row", backgroundColor: i % 2 ? ZEBRA : "#fff", borderBottomWidth: 0.75, borderBottomColor: LINE }}>
                   {idx.map((c) => <View key={c} style={[s.td, { width: COLS[c] }]}><Text style={cells[c][1]}>{cells[c][0]}</Text></View>)}
                 </View>
-                {consistsList(l).length > 0 && (
+                {hasConsists(l) && (
                   <View style={{ flexDirection: "row", backgroundColor: SOFT, borderBottomWidth: 0.75, borderBottomColor: LINE }}>
-                    <View style={{ width: p(300), paddingTop: p(6), paddingBottom: p(8), paddingHorizontal: p(10) }}>
+                    <View style={consistsTable(l).length ? { flex: 1, paddingTop: p(6), paddingBottom: p(8), paddingHorizontal: p(10) } : { width: p(300), paddingTop: p(6), paddingBottom: p(8), paddingHorizontal: p(10) }}>
                       <Cap style={{ color: BRAND, marginBottom: p(3) }}>Consists of</Cap>
+                      {consistsTable(l).length > 0 && <ConsistsTablePdf rows={consistsTable(l)} />}
                       {consistsList(l).map((x: string, k: number) => {
                         const head = consistsHeading(x);
                         if (head) return <Text key={k} style={{ fontSize: p(9.5), fontFamily: B, color: BRAND, lineHeight: 1.5, marginTop: k ? p(3) : 0 }}>{head}</Text>;
@@ -169,7 +170,7 @@ export default function QuotePdf({ q, logo, graco, images = [] }: { q: any; logo
                       })}
                     </View>
                     {!!q.image && i === firstPk && (
-                      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: p(8) }}>
+                      <View style={[{ alignItems: "center", justifyContent: "center", padding: p(8) }, consistsTable(l).length ? { width: p(234) } : { flex: 1 }]}>
                         <Image src={q.image} style={{ maxWidth: p(218), maxHeight: p(168), objectFit: "contain" }} />
                         <Text style={{ fontSize: p(7.5), color: MUTED, marginTop: p(3), textAlign: "center" }}>{q.imageCaption || "Image is for illustrative purpose only"}</Text>
                       </View>
@@ -265,5 +266,36 @@ export default function QuotePdf({ q, logo, graco, images = [] }: { q: any; logo
         </View>
       </Page>
     </Document>
+  );
+}
+
+/** "Consists of" in BOM format: S.No, Make, Description, Qty, Unit Price, Total from the line's BOM (same columns as the preview) */
+const CT = { no: p(26), make: p(70), qty: p(46), unit: p(66), total: p(72) };
+function ConsistsTablePdf({ rows }: { rows: ConsistsRow[] }) {
+  const cell = { fontSize: p(9), color: MUTED, paddingVertical: p(2), paddingHorizontal: p(3) };
+  const head = { fontSize: p(7.5), fontFamily: B, color: BRAND, letterSpacing: p(0.4), paddingVertical: p(2), paddingHorizontal: p(3) };
+  return (
+    <View>
+      <View style={{ flexDirection: "row", borderBottomWidth: 0.75, borderBottomColor: LINE }}>
+        <Text style={[head, { width: CT.no, textAlign: "center" }]}>S.NO</Text>
+        <Text style={[head, { width: CT.make }]}>MAKE</Text>
+        <Text style={[head, { flex: 1 }]}>DESCRIPTION</Text>
+        <Text style={[head, { width: CT.qty, textAlign: "center" }]}>QTY</Text>
+        <Text style={[head, { width: CT.unit, textAlign: "right" }]}>UNIT PRICE</Text>
+        <Text style={[head, { width: CT.total, textAlign: "right" }]}>TOTAL</Text>
+      </View>
+      {rows.map((r, k) => ("heading" in r ? (
+        <Text key={k} style={{ fontSize: p(9.5), fontFamily: B, color: BRAND, marginTop: p(3), paddingHorizontal: p(3) }}>{r.heading}</Text>
+      ) : (
+        <View key={k} wrap={false} style={{ flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: LINE }}>
+          <Text style={[cell, { width: CT.no, textAlign: "center", fontFamily: B, color: BRAND }]}>{r.no}.</Text>
+          <Text style={[cell, { width: CT.make }]}>{r.make}</Text>
+          <Text style={[cell, { flex: 1 }]}>{r.description}</Text>
+          <Text style={[cell, { width: CT.qty, textAlign: "center" }]}>{r.qty}</Text>
+          <Text style={[cell, { width: CT.unit, textAlign: "right" }]}>{inr(r.unit)}</Text>
+          <Text style={[cell, { width: CT.total, textAlign: "right" }]}>{inr(r.total)}</Text>
+        </View>
+      )))}
+    </View>
   );
 }

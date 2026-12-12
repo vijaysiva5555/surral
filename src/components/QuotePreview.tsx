@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { isHeading, lineNumbers, lineTotal, lineUnit } from "@/lib/quoteCalc";
 import { inr } from "@/lib/format";
 import {
   QUOTE_COLORS, PREVIEW_WIDTH as W, PREVIEW_MIN_HEIGHT, QUOTE_COLS, QUOTE_HEADS, DISC_COL, hasDiscount, pctLabel as pct, quoteMeta, quoteTotalRows,
-  hasBank, firstPackageIndex, footerContact, companyContact, customerAddress, subItemParts, consistsList, consistsHeading,
+  hasBank, firstPackageIndex, footerContact, companyContact, customerAddress, subItemParts, consistsList, consistsHeading, consistsTable, hasConsists, type ConsistsRow,
 } from "@/lib/quoteLayout";
 import { displayNumber } from "@/lib/quoteCalc";
 
@@ -121,7 +121,7 @@ export default function QuotePreview({ q }: { q: any }) {
                   <td colSpan={span - 1} style={{ ...td, fontWeight: 700, color: BRAND }}>{l.description}</td>
                 </tr>
               ) : (
-                <>
+                <Fragment key={l.id ?? i}>
                   <tr key={l.id ?? i} style={{ background: i % 2 ? ZEBRA : "#fff" }}>
                     <td style={{ ...td, textAlign: "center", color: MUTED }}>{nos[i]}</td>
                     <td style={{ ...td, textAlign: "center", fontSize: 9.5 }}>{l.code}</td>
@@ -133,12 +133,13 @@ export default function QuotePreview({ q }: { q: any }) {
                     <td style={{ ...td, ...num }}>{inr(lineUnit(l))}</td>
                     <td style={{ ...td, ...num, fontWeight: 700, color: NAVY }}>{inr(lineTotal(l))}</td>
                   </tr>
-                  {consistsList(l).length > 0 && (
+                  {hasConsists(l) && (
                     <tr key={`${l.id}-subs`}>
                       <td colSpan={span} style={{ padding: 0, borderBottom: `1px solid ${LINE}`, background: SOFT }}>
                         <div style={{ display: "flex" }}>
-                          <div style={{ width: 300, padding: "6px 10px 8px" }}>
+                          <div style={consistsTable(l).length ? { flex: 1, padding: "6px 10px 8px" } : { width: 300, padding: "6px 10px 8px" }}>
                             <div style={{ ...cap, color: BRAND, marginBottom: 3 }}>Consists of</div>
+                            {consistsTable(l).length > 0 && <ConsistsTableHtml rows={consistsTable(l)} />}
                             {consistsList(l).map((x: string, k: number) => {
                               const head = consistsHeading(x);
                               if (head) return <div key={k} style={{ fontSize: 9.5, fontWeight: 700, color: BRAND, lineHeight: 1.5, marginTop: k ? 3 : 0 }}>{head}</div>;
@@ -151,7 +152,7 @@ export default function QuotePreview({ q }: { q: any }) {
                             })}
                           </div>
                           {q.image && i === firstPk && (
-                            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 8 }}>
+                            <div style={{ ...(consistsTable(l).length ? { width: 234 } : { flex: 1 }), display: "flex", alignItems: "center", justifyContent: "center", padding: 8 }}>
                               <div style={{ textAlign: "center" }}>
                                 <img src={q.image} alt="" style={{ maxWidth: 218, maxHeight: 168, display: "inline-block" }} />
                                 <div style={{ fontSize: 7.5, color: MUTED, marginTop: 3 }}>{q.imageCaption || "Image is for illustrative purpose only"}</div>
@@ -162,7 +163,7 @@ export default function QuotePreview({ q }: { q: any }) {
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -249,5 +250,29 @@ export default function QuotePreview({ q }: { q: any }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** "Consists of" in BOM format – same columns as the PDF (components/pdf/QuotePdf.tsx) */
+function ConsistsTableHtml({ rows }: { rows: ConsistsRow[] }) {
+  const th: React.CSSProperties = { fontSize: 7.5, fontWeight: 700, color: BRAND, letterSpacing: 0.4, padding: "2px 3px", borderBottom: `1px solid ${LINE}` };
+  const td: React.CSSProperties = { fontSize: 9, color: MUTED, padding: "2px 3px", borderBottom: `1px solid ${LINE}`, verticalAlign: "top" };
+  return (
+    <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <thead><tr>
+        <th style={{ ...th, width: 26, textAlign: "center" }}>S.NO</th><th style={{ ...th, width: 70, textAlign: "left" }}>MAKE</th><th style={{ ...th, textAlign: "left" }}>DESCRIPTION</th>
+        <th style={{ ...th, width: 46, textAlign: "center" }}>QTY</th><th style={{ ...th, width: 66, textAlign: "right" }}>UNIT PRICE</th><th style={{ ...th, width: 72, textAlign: "right" }}>TOTAL</th>
+      </tr></thead>
+      <tbody>
+        {rows.map((r, k) => ("heading" in r ? (
+          <tr key={k}><td colSpan={6} style={{ ...td, fontSize: 9.5, fontWeight: 700, color: BRAND, borderBottom: "none", paddingTop: 4 }}>{r.heading}</td></tr>
+        ) : (
+          <tr key={k}>
+            <td style={{ ...td, textAlign: "center", fontWeight: 700, color: BRAND }}>{r.no}.</td><td style={td}>{r.make}</td><td style={td}>{r.description}</td>
+            <td style={{ ...td, textAlign: "center", whiteSpace: "nowrap" }}>{r.qty}</td><td style={{ ...td, ...num }}>{inr(r.unit)}</td><td style={{ ...td, ...num }}>{inr(r.total)}</td>
+          </tr>
+        )))}
+      </tbody>
+    </table>
   );
 }

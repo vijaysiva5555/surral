@@ -23,6 +23,7 @@ import { bomSections, bomSummary, consistsOf, hasSections, isBlankItem, itemLand
 import { QUOTE_STATUS_PATCH, quoteStatusLabel } from "@/lib/quoteStatus";
 import { previewQuoteNumber, type QuoteCategory } from "@/lib/quoteCategory";
 import { lineKey, type LastPrice } from "@/lib/lastPrice";
+import { consistsTable } from "@/lib/quoteLayout";
 import { type Role } from "@/lib/roles";
 import { bomPage, quotePage } from "@/lib/pageAccess";
 import { draftKey, draftWhen, useDraft } from "@/lib/useDraft";
@@ -260,8 +261,9 @@ export default function QuoteEditor({
   function applyBom(lineId: string, b: any) {
     if ((existing?.category ?? category) === "spare") { expandBom(lineId, b); return; }
     const s = bomSummary(b);
-    const snap = { bomId: String(b._id), name: b.name, date: String(b.date).slice(0, 10), items: b.items };
-    setLines((ls) => ls.map((l) => (l.id !== lineId ? l : { ...l, kind: "package", code: l.code || "Graco", description: !l.description.trim() || l.description === l.bom?.name ? b.name : l.description, basicPrice: s.price, costPrice: s.landed, subItems: consistsOf(b), bom: snap })));
+    const snap = { bomId: String(b._id), name: b.name, date: String(b.date).slice(0, 10), items: b.items, ...(b.sections?.length ? { sections: b.sections } : {}) };
+    // a line getting its first BOM shows "Consists of" in BOM format; changing or reloading the BOM keeps the line's choice
+    setLines((ls) => ls.map((l) => (l.id !== lineId ? l : { ...l, kind: "package", code: l.code || "Graco", description: !l.description.trim() || l.description === l.bom?.name ? b.name : l.description, basicPrice: s.price, costPrice: s.landed, subItems: consistsOf(b), bom: snap, consistsTable: l.bom ? !!l.consistsTable : true })));
     if (!image && b.image) setImage(b.image);
     setBomFor(null); setOk(`BOM “${b.name}” applied: ₹${inr0(s.price)}.`);
   }
@@ -601,13 +603,21 @@ export default function QuoteEditor({
                                   {/* "Consists of" belongs to a BOM package: it appears once a BOM is selected for the line */}
                                   {l.bom && (
                                     <div className="min-w-[12rem] flex-1">
-                                      <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Consists of (one per line · start a line with # for a heading)</div>
-                                      <textarea
-                                        className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-100"
-                                        rows={Math.min(8, Math.max(2, l.subItems.length + 1))}
-                                        value={l.subItems.join("\n")}
-                                        onChange={(e) => upd(l.id, { subItems: e.target.value.split("\n") })}
-                                      />
+                                      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                                        <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{l.consistsTable ? "Consists of (from the BOM)" : "Consists of (one per line · start a line with # for a heading)"}</span>
+                                        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600" title="Ticked: print the list below as single lines. Not ticked: print the BOM's items with Make, Qty, Unit Price and Total.">
+                                          <input type="checkbox" checked={!l.consistsTable} onChange={(e) => upd(l.id, { consistsTable: !e.target.checked, ...(e.target.checked && !l.subItems.some((x) => x.trim()) ? { subItems: consistsOf(l.bom!) } : {}) })} />
+                                          Single line
+                                        </label>
+                                      </div>
+                                      {l.consistsTable ? <ConsistsTableView l={l} /> : (
+                                        <textarea
+                                          className="w-full rounded border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-100"
+                                          rows={Math.min(8, Math.max(2, l.subItems.length + 1))}
+                                          value={l.subItems.join("\n")}
+                                          onChange={(e) => upd(l.id, { subItems: e.target.value.split("\n") })}
+                                        />
+                                      )}
                                     </div>
                                   )}
                                   {l.kind === "package" && (
@@ -823,6 +833,31 @@ function CustomerSearch({ onPick }: { onPick: (c: any) => void }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "Consists of" in BOM format, read-only: the BOM's items as they print (change them in the BOM, then Reload BOM) */
+function ConsistsTableView({ l }: { l: QuoteLine }) {
+  const rows = consistsTable(l);
+  if (!rows.length) return <p className="text-xs text-slate-400">The BOM has no items.</p>;
+  return (
+    <div className="overflow-x-auto rounded border border-slate-200 bg-white">
+      <table className="w-full text-xs">
+        <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+          <tr><th className="px-2 py-1 text-center">S.No</th><th className="px-2 py-1 text-left">Make</th><th className="px-2 py-1 text-left">Description</th><th className="px-2 py-1 text-center">Qty</th><th className="px-2 py-1 text-right">Unit Price</th><th className="px-2 py-1 text-right">Total</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r, k) => ("heading" in r ? (
+            <tr key={k} className="border-t border-slate-100"><td colSpan={6} className="px-2 py-1 font-semibold text-brand-700">{r.heading}</td></tr>
+          ) : (
+            <tr key={k} className="border-t border-slate-100">
+              <td className="px-2 py-1 text-center text-slate-500">{r.no}</td><td className="px-2 py-1">{r.make}</td><td className="px-2 py-1">{r.description}</td>
+              <td className="whitespace-nowrap px-2 py-1 text-center">{r.qty}</td><td className="px-2 py-1 text-right tabular-nums">{inr(r.unit)}</td><td className="px-2 py-1 text-right tabular-nums">{inr(r.total)}</td>
+            </tr>
+          )))}
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { buildBomWorkbook } from "./bomExcel";
 import { dmy } from "./format";
 import { loadBranding, loadImage, type Img } from "./branding";
 import { fit } from "./imageSize";
-import { consistsHeading, consistsList, quoteContact, hasDiscount, preparedByName } from "./quoteLayout";
+import { consistsHeading, consistsList, consistsTable, quoteContact, hasDiscount, preparedByName } from "./quoteLayout";
 
 const BLUE = "FF00A9E8", GOLD = "FFFFC000", YELLOW = "FFFFEB3B", GREY = "FFF2F4F7", INK = "FF111111";
 const thin = { style: "thin" as const, color: { argb: "FF9AA5B1" } };
@@ -52,7 +52,8 @@ export async function buildQuoteWorkbook(q: any): Promise<Buffer> {
   ["S.No", "Part Number", "Description of Goods", "HSN Code", "Qty", "Basic Price in Rs.", "Disc.", "Unit Price in Rs.", "Total Price in Rs."].forEach((h, i) =>
     put(`${"ABCDEFGHI"[i]}${r}`, h, { font: { bold: true, color: { argb: "FFFFFFFF" }, size: 8 }, fill: BLUE, align: "center", border: true }));
   ws.getRow(r).height = 30; r++;
-  const first = r; let imageDone = false;
+  let imageDone = false;
+  const itemRows: number[] = [];   // rows of the quotation's own lines – the Subtotal adds only these (a BOM-format "Consists of" has totals in column I too)
   const nos = lineNumbers(q.lines ?? []);
   (q.lines ?? []).forEach((l: any, i: number) => {
     if (isHeading(l)) {   // a group title across Code … Amount
@@ -63,9 +64,29 @@ export async function buildQuoteWorkbook(q: any): Promise<Buffer> {
     put(`D${r}`, l.hsn, { align: "center", border: true }); put(`E${r}`, l.qty, { align: "center", border: true });
     put(`F${r}`, l.basicPrice, { align: "right", border: true, fmt: money }); put(`G${r}`, (l.discountPct ?? 0) / 100, { align: "center", border: true, fmt: "0.##%;;\"-\"" });
     ws.getCell(`H${r}`).value = { formula: `ROUND(F${r}*(1-G${r}),2)`, result: Math.round(l.basicPrice * (1 - (l.discountPct ?? 0) / 100) * 100) / 100 }; put(`H${r}`, ws.getCell(`H${r}`).value, { align: "right", border: true, fmt: money });
+    itemRows.push(r);
     ws.getCell(`I${r}`).value = { formula: `ROUND(H${r}*E${r},2)`, result: lineTotal(l) }; put(`I${r}`, ws.getCell(`I${r}`).value, { align: "right", border: true, fmt: money, font: { bold: true } });
     ws.getRow(r).height = Math.max(18, Math.ceil(String(l.description).length / 38) * 13); r++;
-    if (consistsList(l).length) {
+    if (consistsTable(l).length) {   // BOM format: the BOM's items in their own columns; the product photo goes below the table
+      merge(`B${r}:D${r}`); put(`B${r}`, "Consists Of:", { font: { bold: true }, fill: YELLOW, align: "center", border: true }); r++;
+      const sub = { size: 8, bold: true };
+      put(`A${r}`, "S.No", { font: sub, fill: GREY, align: "center", border: true }); put(`B${r}`, "Make", { font: sub, fill: GREY, align: "center", border: true });
+      merge(`C${r}:D${r}`); put(`C${r}`, "Description", { font: sub, fill: GREY, align: "center", border: true }); put(`E${r}`, "Qty", { font: sub, fill: GREY, align: "center", border: true });
+      merge(`F${r}:H${r}`); put(`F${r}`, "Unit Price in Rs.", { font: sub, fill: GREY, align: "center", border: true }); put(`I${r}`, "Total Price in Rs.", { font: sub, fill: GREY, align: "center", border: true }); r++;
+      for (const row of consistsTable(l)) {
+        if ("heading" in row) { merge(`A${r}:I${r}`); put(`A${r}`, row.heading, { font: { size: 8.5, bold: true }, fill: GREY, border: true }); r++; continue; }
+        const f8 = { size: 8.5 };
+        put(`A${r}`, `${row.no}.`, { font: f8, align: "center", border: true }); put(`B${r}`, row.make, { font: f8, align: "center", border: true });
+        merge(`C${r}:D${r}`); put(`C${r}`, row.description, { font: f8, border: true }); put(`E${r}`, row.qty, { font: f8, align: "center", border: true });
+        merge(`F${r}:H${r}`); put(`F${r}`, row.unit, { font: f8, align: "right", border: true, fmt: money }); put(`I${r}`, row.total, { font: f8, align: "right", border: true, fmt: money });
+        ws.getRow(r).height = Math.max(15, Math.ceil(String(row.description).length / 40) * 12); r++;
+      }
+      if (q.image && !imageDone) {
+        imageDone = true; const m = String(q.image).match(/^data:image\/(png|jpe?g|gif);base64,(.+)$/);
+        if (m) { ws.addImage(wb.addImage({ base64: m[2], extension: (m[1] === "jpg" ? "jpeg" : m[1]) as any }), { tl: { col: 2.15, row: r - 1 + 0.2 }, ext: { width: 270, height: 180 } }); r += 11; }
+        merge(`C${r}:F${r}`); put(`C${r}`, q.imageCaption || "Image is for illustrative purpose only", { font: { size: 7, bold: true }, align: "center" }); r++;
+      }
+    } else if (consistsList(l).length) {
       const top = r; merge(`B${r}:D${r}`); put(`B${r}`, "Consists Of:", { font: { bold: true }, fill: YELLOW, align: "center", border: true }); r++;
       consistsList(l).forEach((x: string) => { const head = consistsHeading(x); merge(`B${r}:D${r}`); put(`B${r}`, head ?? x, { fill: GREY, border: true, font: head ? { size: 8.5, bold: true } : { size: 8.5 } }); r++; });
       if (q.image && !imageDone) {
@@ -76,7 +97,7 @@ export async function buildQuoteWorkbook(q: any): Promise<Buffer> {
       }
     }
   });
-  const last = r - 1;
+  const subtotalFormula = itemRows.length ? `SUM(${itemRows.map((x) => `I${x}`).join(",")})` : "0";
   r += 1;
 
   // uploaded photos (S3) – two per row below the items (A:C and D:I), each with its caption in the row underneath
@@ -107,8 +128,8 @@ export async function buildQuoteWorkbook(q: any): Promise<Buffer> {
   (q.terms ?? []).forEach((tm: any, i: number) => { merge(`A${r + 1 + i}:E${r + 1 + i}`); put(`A${r + 1 + i}`, `${i + 1}.${tm.label ? tm.label + " : " : ""}${tm.value}`, { font: { size: 8.5 } }); ws.getRow(r + 1 + i).height = tm.value.length > 62 ? 24 : 14; });
   const sub = termsTop, rate = q.gstRate ?? t.gstRate ?? 18;
   const rows: [string, string, number][] = t.supply === "inter"
-    ? [["Subtotal", `SUM(I${first}:I${last})`, t.subtotal], [`IGST ${rate}%`, `ROUND(I${sub}*${rate}/100,2)`, t.igst]]
-    : [["Subtotal", `SUM(I${first}:I${last})`, t.subtotal], [`CGST ${rate / 2}%`, `ROUND(I${sub}*${rate}/200,2)`, t.cgst], [`SGST ${rate / 2}%`, `ROUND(I${sub}*${rate}/200,2)`, t.sgst]];
+    ? [["Subtotal", subtotalFormula, t.subtotal], [`IGST ${rate}%`, `ROUND(I${sub}*${rate}/100,2)`, t.igst]]
+    : [["Subtotal", subtotalFormula, t.subtotal], [`CGST ${rate / 2}%`, `ROUND(I${sub}*${rate}/200,2)`, t.cgst], [`SGST ${rate / 2}%`, `ROUND(I${sub}*${rate}/200,2)`, t.sgst]];
   rows.forEach(([k, f, v], i) => { const rr = sub + i; merge(`F${rr}:H${rr}`); put(`F${rr}`, k, { font: { bold: true } }); ws.getCell(`I${rr}`).value = { formula: f, result: v }; put(`I${rr}`, ws.getCell(`I${rr}`).value, { align: "right", fmt: money, font: { bold: i === 0 } }); });
   const rof = sub + rows.length, tot = rof + 1;
   merge(`F${rof}:H${rof}`); put(`F${rof}`, "ROF(+/-)", { font: { bold: true } });

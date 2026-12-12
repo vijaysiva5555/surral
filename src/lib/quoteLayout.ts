@@ -3,6 +3,7 @@
    print the same colours, labels and values. Change the layout in one and mirror it in the other. */
 import { displayNumber } from "./quoteCalc";
 import { dmy } from "./format";
+import { bomSections, hasSections, isBlankItem, itemTotalUnit2, itemUnitPrice2, rowLetter } from "./bomCalc";
 
 export const QUOTE_COLORS = {
   BRAND: "#0AA5E8",   // Surral blue
@@ -105,11 +106,31 @@ export function quoteTotalRows(q: any): [string, number, boolean][] {
 
 export const hasBank = (co: any) => !!(co?.bank?.name || co?.bank?.branch || co?.bank?.accountNo || co?.bank?.ifsc);
 
-/** a line's "Consists of" list – printed only for a line made from a BOM package; any other line shows none */
-export const consistsList = (l: any): string[] => (l?.bom ? (l.subItems ?? []).filter((x: string) => String(x ?? "").trim()) : []);
+/** a line's "Consists of" as single lines – printed only for a line made from a BOM package (any other line shows none),
+    and only when the line is not set to the BOM table format */
+export const consistsList = (l: any): string[] => (l?.bom && !l.consistsTable ? (l.subItems ?? []).filter((x: string) => String(x ?? "").trim()) : []);
+
+/** a row of "Consists of" in BOM format: a section heading, or an item with the BOM's selling prices */
+export type ConsistsRow = { heading: string } | { no: string; make: string; description: string; qty: string; unit: number; total: number };
+/** "Consists of" in BOM format (line.consistsTable): the BOM's own items, exactly as in the BOM – S.No (a, b, c … running on across
+    sections), Make, Description, Qty, Unit Price and Total Price (the last unit price, after the second margin); a BOM with sections
+    gets a heading row per section */
+export function consistsTable(l: any): ConsistsRow[] {
+  if (!l?.bom || !l.consistsTable) return [];
+  const b = { items: (l.bom.items ?? []).map((i: any) => ({ ...i, make: i.make ?? "", description: i.description ?? "" })), sections: l.bom.sections };
+  const named = hasSections(b);
+  let n = 0;
+  return bomSections(b).flatMap((s): ConsistsRow[] => {
+    const items = s.items.filter((i) => !isBlankItem(i));
+    if (!items.length) return [];
+    const rows = items.map((i) => ({ no: rowLetter(n++), make: i.make, description: i.description, qty: `${i.qty} ${i.qty === 1 ? "No" : "Nos"}`, unit: itemUnitPrice2(i), total: itemTotalUnit2(i) }));
+    return named ? [{ heading: s.name || "Items" }, ...rows] : rows;
+  });
+}
+export const hasConsists = (l: any) => consistsList(l).length > 0 || consistsTable(l).length > 0;
 
 /** the product photo sits beside the first "Consists of" block */
-export const firstPackageIndex = (q: any) => (q.lines ?? []).findIndex((l: any) => consistsList(l).length > 0);
+export const firstPackageIndex = (q: any) => (q.lines ?? []).findIndex(hasConsists);
 
 /** who the customer should call about this quotation: the followed person, when one is entered (the preparer is shown under it in the details box, not as the contact) */
 export function quoteContact(q: any): string {

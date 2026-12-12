@@ -8,7 +8,8 @@ export type QuoteLine = {
   basicPrice: number; discountPct: number; subItems: string[];
   costPrice?: number;   // internal landed cost per unit (never printed)
   priceRef?: { pn: string; pga: string; year: number; listPrice: number };
-  bom?: BomSnapshot;    // the BOM package this line was built from (internal, never printed)
+  bom?: BomSnapshot;    // the BOM package this line was built from (internal; its items print as "Consists of" when consistsTable is set)
+  consistsTable?: boolean;   // "Consists of" in BOM format (S.No, Make, Description, Qty, Unit Price, Total from the BOM); off = the single-line list in subItems
   agreement?: string;   // label of the customer price agreement applied (internal)
 };
 export type Term = { label: string; value: string };

@@ -40,10 +40,14 @@ export const lineSchema = z.preprocess(dropNulls, z.object({
   costPrice: z.coerce.number().optional(),
   agreement: z.string().optional(),
   priceRef: z.object({ pn: z.string(), pga: z.string(), year: z.number(), listPrice: z.number() }).optional(),
-  bom: z.object({ bomId: z.string().optional(), name: z.string().default(""), date: z.string().optional(), items: z.array(bomItem) }).optional(),
+  bom: z.object({ bomId: z.string().optional(), name: z.string().default(""), date: z.string().optional(), sections: z.array(z.string()).optional(), items: z.array(bomItem) }).optional(),
+  /** "Consists of" in BOM format (the BOM's items with prices) instead of the single-line list */
+  consistsTable: z.boolean().optional(),
 }).transform((l) => {
-  if (l.kind === "heading") { const { bom: _b, costPrice: _c, ...rest } = l; return { ...rest, code: "", hsn: "", qty: 1, basicPrice: 0, discountPct: 0, subItems: [] }; }   // a heading has no price (keys left out, not undefined - undefined is saved as null)
-  return l.bom ? l : { ...l, subItems: [] };   // "Consists of" is kept only for a line made from a BOM package
+  if (l.kind === "heading") { const { bom: _b, costPrice: _c, consistsTable: _t, ...rest } = l; return { ...rest, code: "", hsn: "", qty: 1, basicPrice: 0, discountPct: 0, subItems: [] }; }   // a heading has no price (keys left out, not undefined - undefined is saved as null)
+  if (l.bom) return l;
+  const { consistsTable: _t, ...rest } = l;
+  return { ...rest, subItems: [] };   // "Consists of" is kept only for a line made from a BOM package
 }));
 export const MAX_QUOTE_IMAGES = 6;
 const QUOTE_IMAGE_KEY = /^[\w-]+\/quotes\/\d{4}\/[0-9a-f-]{36}\.(jpg|png)$/;   // S3 keys from /api/uploads?kind=quote
